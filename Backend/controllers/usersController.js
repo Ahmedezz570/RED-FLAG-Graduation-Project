@@ -1,6 +1,6 @@
 const User = require("../models/User");
 const cloudinary = require("../config/cloudinary");
-
+const bcrypt = require("bcryptjs");
 const getAllUsers = async (req, res) => {
   try {
     const users = await User.find().select("-password");
@@ -89,5 +89,51 @@ const updateMe = async (req, res) => {
     res.status(status).json({ success: false, message: error.message });
   }
 };
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
 
-module.exports = { getAllUsers, getUserById, getMe, updateMe };
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide current and new password",
+      });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 8 characters",
+      });
+    }
+
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from the current one",
+      });
+    }
+
+    const user = await User.findById(req.user.id).select("+password");
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await User.findByIdAndUpdate(req.user.id, { $set: { password: hashedPassword } });
+
+    res.status(200).json({ success: true, message: "Password changed successfully" });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+module.exports = { getAllUsers, getUserById, getMe, updateMe, changePassword };
