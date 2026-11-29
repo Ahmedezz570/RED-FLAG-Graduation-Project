@@ -53,18 +53,20 @@ const login = async (req, res) => {
 
    
    
-    await user.save();
 
    
     return res.status(200).json({
       success: true,
       message: "Login successful",
-      data: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        token
-      }
+     data: {
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  profileImage: user.profileImage,
+  role: user.role,
+  token,
+},
     });
 
   } catch (error) {
@@ -78,24 +80,76 @@ const login = async (req, res) => {
 };
 const register = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, phone } = req.body;
 
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: "Please provide name, email, and password" });
+    if (!name || !email || !password || !phone) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide name, email, phone, and password",
+      });
     }
 
-    const existingUser = await User.findOne({ email });
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
-      return res.status(409).json({ message: "Email already in use" });
+      return res.status(409).json({
+        success: false,
+        message: "Email already in use",
+      });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, password: hashedPassword });
 
-    res.status(201).json({ id: user._id, name: user.name, email: user.email });
+    const user = await User.create({
+      name,
+      email: normalizedEmail,
+      phone,
+      password: hashedPassword,
+    });
+
+    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
+      expiresIn: process.env.JWT_EXPIRES_IN || "7d",
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Registered successfully",
+      data: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        profileImage: user.profileImage,
+        role: user.role,
+        token,
+      },
+    });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Server error" });
+    if (error.name === "ValidationError") {
+      const message = Object.values(error.errors)
+        .map((e) => e.message)
+        .join(", ");
+      return res.status(400).json({ success: false, message });
+    }
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email already in use",
+      });
+    }
+    console.error("Register Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
   }
 };
 
