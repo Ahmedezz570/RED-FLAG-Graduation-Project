@@ -36,17 +36,17 @@ const PHONE_PATTERN = /^\+?[0-9\s-]{7,15}$/;
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : 'Something went wrong. Please try again.';
 
-// يصغّر الصورة (400px) ويضغطها قبل الرفع عشان السيرفر مايرفضهاش (413)
-const toDataUri = async (asset: PickedAsset): Promise<string | null> => {
+
+const toResizedUri = async (asset: PickedAsset): Promise<string> => {
   const result = await ImageManipulator.manipulateAsync(
     asset.uri,
     [{ resize: { width: 400 } }],
-    { compress: 0.5, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+    { compress: 0.5, format: ImageManipulator.SaveFormat.JPEG }
   );
-  return result.base64 ? `data:image/jpeg;base64,${result.base64}` : null;
+  return result.uri;
 };
 
-// يحول أي شكل للصورة (string أو object) إلى string صالح لـ <Image uri>
+
 const getPhotoUri = (photo: unknown): string | null => {
   if (!photo) return null;
   if (typeof photo === 'string') return photo;
@@ -91,21 +91,17 @@ export const ProfilePage = ({
     }
   };
 
-  const uploadPhoto = async (asset: PickedAsset) => {
-    setUploading(true);
-    try {
-      const dataUri = await toDataUri(asset);
-      if (!dataUri) {
-        notify('Error', 'Could not read the selected image. Please try again.');
-        return;
-      }
-      await onPhotoChange(dataUri);
-    } catch (e) {
-      notify('Could not update photo', errorText(e));
-    } finally {
-      setUploading(false);
-    }
-  };
+ const uploadPhoto = async (asset: PickedAsset) => {
+  setUploading(true);
+  try {
+    const resizedUri = await toResizedUri(asset);
+    await onPhotoChange(resizedUri);
+  } catch (e) {
+    notify('Could not update photo', errorText(e));
+  } finally {
+    setUploading(false);
+  }
+};
 
   const pickFromGallery = () =>
     closeThen(async () => {

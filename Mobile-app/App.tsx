@@ -17,7 +17,8 @@ import {
   ApiError,
   changePassword,
   toProfileUser,
-  updateMe,
+  uploadProfileImage,
+  updateMe
 } from './services/api';
 
 import type {
@@ -103,18 +104,18 @@ export default function App() {
     [token, guardSession]
   );
 
-  const handlePhotoChange = useCallback(
-    async (imageDataUri: string) => {
-      if (!token) return;
-      try {
-        const updated = await updateMe(token, { profileImage: imageDataUri });
-        setUser(toProfileUser(updated));
-      } catch (error) {
-        guardSession(error);
-      }
-    },
-    [token, guardSession]
-  );
+const handlePhotoChange = useCallback(
+  async (imageUri: string) => {
+    if (!token) return;
+    try {
+      const updated = await uploadProfileImage(token, imageUri);
+      setUser(toProfileUser(updated));
+    } catch (error) {
+      guardSession(error);
+    }
+  },
+  [token, guardSession]
+);
 
   const handleChangePassword = useCallback(
     async (currentPassword: string, newPassword: string) => {

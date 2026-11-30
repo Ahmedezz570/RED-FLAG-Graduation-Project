@@ -2,7 +2,7 @@ require("dotenv").config();
 const mongoose = require("mongoose");
 
 (async () => {
-  await mongoose.connect(process.env.MONGO_URI); // غيّر الاسم لو المتغير عندك مختلف
+  await mongoose.connect(process.env.MONGO_URI); 
   const result = await mongoose.connection
     .collection("users")
     .updateMany(
