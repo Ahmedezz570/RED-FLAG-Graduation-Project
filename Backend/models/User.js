@@ -5,7 +5,7 @@ const userSchema = new mongoose.Schema({
   password: { type: String, required: true, select: false },
    phone: {
       type: String,
-      required: true,
+      required: false,
       trim: true,
     },
   profileImage: {
