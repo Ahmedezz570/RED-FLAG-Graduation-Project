@@ -9,6 +9,7 @@ import {
 
 import { Button } from '../atoms';
 import { FormField } from '../molecules';
+import { colors } from '../../styles/tokens';
 
 import type {
   FormErrors,
@@ -52,17 +53,24 @@ export const RegisterForm = ({
   });
 
   const [errors, setErrors] = useState<FormErrors<RegisterValues>>({});
+  const [formError, setFormError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const set = (key: keyof RegisterValues) => (text: string) =>
     setValues((prev) => ({ ...prev, [key]: text }));
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (loading) return;
     const found = validate(values);
     setErrors(found);
+    setFormError('');
 
-    if (Object.keys(found).length === 0) {
-      onSubmit(values);
-    }
+    if (Object.keys(found).length > 0) return;
+
+    setLoading(true);
+    const message = await onSubmit(values);
+    setLoading(false);
+    if (message) setFormError(message);
   };
 
   return (
@@ -106,10 +114,13 @@ export const RegisterForm = ({
         error={errors.confirmPassword}
       />
 
+      {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+
       <View style={styles.submitContainer}>
         <Button
-          title="Create Account"
+          title={loading ? 'Creating account...' : 'Create Account'}
           onPress={handleSubmit}
+          disabled={loading}
         />
       </View>
 
@@ -129,6 +140,11 @@ export const RegisterForm = ({
 const styles = StyleSheet.create({
   form: {
     gap: 14,
+  },
+  formError: {
+    color: colors.error,
+    fontSize: 14,
+    textAlign: 'center',
   },
   submitContainer: {
     marginTop: 8,

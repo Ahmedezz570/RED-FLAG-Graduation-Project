@@ -1,20 +1,16 @@
-import { useState } from 'react';
-import {
-  Alert,
-  Image,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import * as ImagePicker from 'expo-image-picker';
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../components/atoms';
 import { AuthTemplate } from '../components/templates';
 import { RegisterForm } from '../components/organisms';
 import { colors } from '../styles/tokens';
+import {
+  getErrorMessage,
+  getMe,
+  login,
+  register,
+  toProfileUser,
+} from '../services/api';
 
 import type {
   AuthPageProps,
@@ -33,63 +29,16 @@ export const RegisterPage = ({
   onNavigate,
   onAuthenticated,
 }: AuthPageProps) => {
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
-
-  const pickFromGallery = async () => {
+  const handleSubmit = async (values: RegisterValues): Promise<string | null> => {
     try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        notify('Permission needed', 'Please allow access to your photos.');
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.7,
-      });
-
-      if (!result.canceled && result.assets?.[0]) {
-        setPhotoUri(result.assets[0].uri);
-      }
-    } catch {
-      notify('Error', 'Could not open your gallery.');
+      await register(values.fullName, values.email, values.password);
+      const token = await login(values.email, values.password);
+      const me = await getMe(token);
+      onAuthenticated(toProfileUser(me), token);
+      return null;
+    } catch (error) {
+      return getErrorMessage(error);
     }
-  };
-
-  const takePhoto = async () => {
-    try {
-      const permission =
-        await ImagePicker.requestCameraPermissionsAsync();
-
-      if (!permission.granted) {
-        notify('Permission needed', 'Please allow camera access.');
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.7,
-      });
-
-      if (!result.canceled && result.assets?.[0]) {
-        setPhotoUri(result.assets[0].uri);
-      }
-    } catch {
-      notify('Error', 'Could not open the camera.');
-    }
-  };
-
-  const handleSubmit = (values: RegisterValues) => {
-    onAuthenticated({
-      name: values.fullName.trim(),
-      email: values.email,
-      photoUri,
-    });
   };
 
   const handleGoogleSignIn = () => {
@@ -104,48 +53,6 @@ export const RegisterPage = ({
       title="Create your account"
       subtitle="It only takes a minute."
     >
-      <View style={styles.photoSection}>
-        <Pressable
-          onPress={pickFromGallery}
-          accessibilityRole="button"
-          accessibilityLabel="Add profile photo"
-          style={styles.avatar}
-        >
-          {photoUri ? (
-            <Image
-              source={{ uri: photoUri }}
-              style={styles.avatarImage}
-            />
-          ) : (
-            <Text style={styles.avatarPlaceholder}>📷</Text>
-          )}
-        </Pressable>
-
-        <View style={styles.photoActions}>
-          <Button
-            title="Choose from gallery"
-            variant="outline"
-            onPress={pickFromGallery}
-          />
-
-          {Platform.OS !== 'web' && (
-            <Button
-              title="Take a photo"
-              variant="link"
-              onPress={takePhoto}
-            />
-          )}
-
-          {photoUri && (
-            <Button
-              title="Remove photo"
-              variant="link"
-              onPress={() => setPhotoUri(null)}
-            />
-          )}
-        </View>
-      </View>
-
       <RegisterForm
         onSubmit={handleSubmit}
         onGoToLogin={() => onNavigate('login')}
@@ -156,8 +63,6 @@ export const RegisterPage = ({
         <Text style={styles.or}>OR</Text>
         <View style={styles.line} />
       </View>
-
-      <Text style={styles.googleText}>Sign up with Google</Text>
 
       <Pressable
         style={styles.googleCircle}
@@ -176,32 +81,6 @@ export const RegisterPage = ({
 };
 
 const styles = StyleSheet.create({
-  photoSection: {
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
-  },
-  avatar: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarPlaceholder: {
-    fontSize: 32,
-  },
-  photoActions: {
-    alignItems: 'center',
-    gap: 4,
-  },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -217,12 +96,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 13,
     fontWeight: '600',
-  },
-  googleText: {
-    color: colors.muted,
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 12,
   },
   googleCircle: {
     width: 58,

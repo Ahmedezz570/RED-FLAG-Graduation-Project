@@ -26,17 +26,24 @@ export const LoginForm = ({ onSubmit, onGoToRegister }: LoginFormProps) => {
   });
 
   const [errors, setErrors] = useState<FormErrors<LoginValues>>({});
+  const [formError, setFormError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const set = (key: keyof LoginValues) => (text: string) =>
     setValues((prev) => ({ ...prev, [key]: text }));
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (loading) return;
     const found = validate(values);
     setErrors(found);
+    setFormError('');
 
-    if (Object.keys(found).length === 0) {
-      onSubmit(values);
-    }
+    if (Object.keys(found).length > 0) return;
+
+    setLoading(true);
+    const message = await onSubmit(values);
+    setLoading(false);
+    if (message) setFormError(message);
   };
 
   return (
@@ -61,7 +68,13 @@ export const LoginForm = ({ onSubmit, onGoToRegister }: LoginFormProps) => {
         error={errors.password}
       />
 
-      <Button title="Log in" onPress={handleSubmit} />
+      {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+
+      <Button
+        title={loading ? 'Logging in...' : 'Log in'}
+        onPress={handleSubmit}
+        disabled={loading}
+      />
 
       <View style={styles.bottom}>
         <Text style={styles.normalText}>Don't have an account? </Text>
@@ -76,6 +89,11 @@ export const LoginForm = ({ onSubmit, onGoToRegister }: LoginFormProps) => {
 const styles = StyleSheet.create({
   form: {
     gap: 12,
+  },
+  formError: {
+    color: colors.error,
+    fontSize: 14,
+    textAlign: 'center',
   },
   bottom: {
     marginTop: 12,

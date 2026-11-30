@@ -1,157 +1,128 @@
+import type { ReactNode } from 'react';
+import type { TextInputProps } from 'react-native';
 
-import { useState } from 'react';
-import { StyleSheet, View, Text, TextInput, Pressable } from 'react-native';
-import { Button } from '../atoms';
-import { FormField } from '../molecules';
-import type {
-  FormErrors,
-  RegisterFormProps,
-  RegisterValues,
-} from '../../types/types';
+export type ScreenName = 'splash' | 'login' | 'register';
+export type TabName = 'home' | 'scan' | 'profile' | 'about';
+export type AppScreen = ScreenName | TabName;
 
-const validate = (v: RegisterValues): FormErrors<RegisterValues> => {
-  const errors: FormErrors<RegisterValues> = {};
+export interface LoginValues {
+  email: string;
+  password: string;
+}
 
-  if (!v.fullName.trim())
-    errors.fullName = 'Full name is required';
+export interface RegisterValues {
+  fullName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}
 
-  if (!/^\S+@\S+\.\S+$/.test(v.email))
-    errors.email = 'Enter a valid email address';
+export type FormErrors<T> = Partial<Record<keyof T, string>>;
 
-  if (v.password.length < 8)
-    errors.password = 'Password must be at least 8 characters';
+export type ButtonVariant = 'primary' | 'link' | 'outline';
 
-  if (v.confirmPassword !== v.password)
-    errors.confirmPassword = 'Passwords do not match';
+export interface ButtonProps {
+  title: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  disabled?: boolean;
+}
 
-  return errors;
-};
+export interface InputProps extends TextInputProps {
+  hasError?: boolean;
+}
 
-export const RegisterForm = ({
-  onSubmit,
-  onGoToLogin,
-}: RegisterFormProps) => {
-  const [values, setValues] = useState<RegisterValues>({
-    fullName: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-  });
+export interface LogoProps {
+  size?: number;
+  inverted?: boolean;
+}
 
-  const [errors, setErrors] = useState<FormErrors<RegisterValues>>({});
+export type IconName = 'home' | 'scan' | 'user' | 'info' | 'edit';
 
-  const set = (key: keyof RegisterValues) => (text: string) =>
-    setValues((prev) => ({ ...prev, [key]: text }));
+export interface IconProps {
+  name: IconName;
+  size?: number;
+  color?: string;
+}
 
-  const handleSubmit = () => {
-    const found = validate(values);
-    setErrors(found);
+export interface FormFieldProps extends InputProps {
+  label: string;
+  error?: string;
+}
 
-    if (Object.keys(found).length === 0) {
-      onSubmit(values);
-    }
-  };
+export interface TabItemProps {
+  label: string;
+  icon: IconName;
+  active: boolean;
+  onPress: () => void;
+}
 
-  return (
-    <View style={styles.form}>
-      <FormField
-        label="Full Name"
-        autoCapitalize="words"
-        value={values.fullName}
-        onChangeText={set('fullName')}
-        error={errors.fullName}
-      />
+export interface TabBarProps {
+  active: TabName;
+  onChange: (tab: TabName) => void;
+}
 
-      <FormField
-        label="Email"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        value={values.email}
-        onChangeText={set('email')}
-        error={errors.email}
-      />
+export interface LoginFormProps {
+  onSubmit: (values: LoginValues) => Promise<string | null>;
+  onGoToRegister: () => void;
+}
 
-      <FormField
-        label="Password"
-        secureTextEntry
-        autoCapitalize="none"
-        autoComplete="new-password"
-        value={values.password}
-        onChangeText={set('password')}
-        error={errors.password}
-      />
+export interface RegisterFormProps {
+  onSubmit: (values: RegisterValues) => Promise<string | null>;
+  onGoToLogin: () => void;
+}
 
-      <FormField
-        label="Confirm Password"
-        secureTextEntry
-        autoCapitalize="none"
-        autoComplete="new-password"
-        value={values.confirmPassword}
-        onChangeText={set('confirmPassword')}
-        error={errors.confirmPassword}
-      />
+export interface AuthTemplateProps {
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+}
 
-      <Button
-        title="Create Account"
-        onPress={handleSubmit}
-      />
+export interface SplashPageProps {
+  onFinish: () => void;
+  durationMs?: number;
+}
 
-      <View style={styles.divider}>
-        <View style={styles.line} />
-        <Text style={styles.or}>OR</Text>
-        <View style={styles.line} />
-      </View>
+export interface ProfileUser {
+  name: string;
+  email: string;
+  phone: string;
+  photoUri?: string | null;
+}
 
-      <Pressable style={styles.googleButton}>
-        <Text style={styles.googleText}>
-          Sign up with Google
-        </Text>
-      </Pressable>
+export type AuthUser = ProfileUser;
 
-      <View style={styles.bottom}>
-        <Button
-          title="Already have an account? Login"
-          variant="outline"
-          onPress={onGoToLogin}
-        />
-      </View>
-    </View>
-  );
-};
+export interface AuthPageProps {
+  onNavigate: (screen: ScreenName) => void;
+  onAuthenticated: (user: ProfileUser, token: string) => void;
+}
 
-const styles = StyleSheet.create({
-  form: {
-    gap: 12,
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginVertical: 8,
-  },
-  line: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#DDDDDD',
-  },
-  or: {
-    color: '#888888',
-  },
-  googleButton: {
-    height: 48,
-    borderWidth: 1,
-    borderColor: '#15306E',
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  googleText: {
-    color: '#15306E',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  bottom: {
-    marginTop: 12,
-  },
-});
+export type ScanMode = 'message' | 'link';
+
+export interface ScanResult {
+  verdict: 'caution' | 'no-flags';
+  reason: string;
+  nextStep: string;
+}
+
+export type ScanRequest = (mode: ScanMode, input: string) => Promise<ScanResult>;
+
+export interface HomePageProps {
+  onScan: (mode: ScanMode) => void;
+}
+
+export interface NotificationSettings {
+  spamAlerts: boolean;
+  securityTips: boolean;
+}
+
+export interface ProfilePageProps {
+  user: ProfileUser;
+  notifications: NotificationSettings;
+  onOpenAbout: () => void;
+  onSignOut: () => void;
+  onChangePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  onPhotoChange: (imageDataUri: string) => Promise<void>;
+  onUpdateUser: (changes: Partial<Pick<ProfileUser, 'name' | 'phone'>>) => Promise<void>;
+  onNotificationsChange: (next: NotificationSettings) => void;
+}

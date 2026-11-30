@@ -1,6 +1,6 @@
 
 import { useCallback, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { SplashPage } from './screens/SplashPage';
@@ -13,9 +13,16 @@ import { AboutPage } from './screens/AboutPage';
 
 import { TabBar } from './components/organisms/TabBar';
 import { colors } from './styles/tokens';
+import {
+  ApiError,
+  changePassword,
+  toProfileUser,
+  updateMe,
+} from './services/api';
 
 import type {
   AppScreen,
+  NotificationSettings,
   ProfileUser,
   ScanMode,
   TabName,
@@ -24,12 +31,26 @@ import type {
 const EMPTY_USER: ProfileUser = {
   name: '',
   email: '',
+  phone: '',
+  photoUri: null,
+};
+
+const DEFAULT_NOTIFICATIONS: NotificationSettings = {
+  spamAlerts: true,
+  securityTips: true,
+};
+
+const notify = (title: string, message: string) => {
+  if (Platform.OS === 'web') window.alert(`${title}\n${message}`);
+  else Alert.alert(title, message);
 };
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('splash');
   const [user, setUser] = useState<ProfileUser>(EMPTY_USER);
+  const [token, setToken] = useState<string | null>(null);
   const [scanMode, setScanMode] = useState<ScanMode>('message');
+  const [notifications, setNotifications] = useState<NotificationSettings>(DEFAULT_NOTIFICATIONS);
 
   const navigate = useCallback((nextScreen: AppScreen) => {
     console.log('Navigating to:', nextScreen);
@@ -40,8 +61,9 @@ export default function App() {
     navigate('login');
   }, [navigate]);
 
-  const handleAuthenticated = useCallback((authUser: ProfileUser) => {
+  const handleAuthenticated = useCallback((authUser: ProfileUser, authToken: string) => {
     setUser(authUser);
+    setToken(authToken);
     navigate('home');
   }, [navigate]);
 
@@ -52,8 +74,59 @@ export default function App() {
 
   const handleSignOut = useCallback(() => {
     setUser(EMPTY_USER);
+    setToken(null);
+    setNotifications(DEFAULT_NOTIFICATIONS);
     navigate('login');
   }, [navigate]);
+
+  const guardSession = useCallback(
+    (error: unknown): never => {
+      if (error instanceof ApiError && error.status === 401) {
+        handleSignOut();
+        notify('Session expired', 'Please log in again.');
+      }
+      throw error;
+    },
+    [handleSignOut]
+  );
+
+  const handleUpdateUser = useCallback(
+    async (changes: Partial<Pick<ProfileUser, 'name' | 'phone'>>) => {
+      if (!token) return;
+      try {
+        const updated = await updateMe(token, changes);
+        setUser(toProfileUser(updated));
+      } catch (error) {
+        guardSession(error);
+      }
+    },
+    [token, guardSession]
+  );
+
+  const handlePhotoChange = useCallback(
+    async (imageDataUri: string) => {
+      if (!token) return;
+      try {
+        const updated = await updateMe(token, { profileImage: imageDataUri });
+        setUser(toProfileUser(updated));
+      } catch (error) {
+        guardSession(error);
+      }
+    },
+    [token, guardSession]
+  );
+
+  const handleChangePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      if (!token) return;
+      try {
+        await changePassword(token, currentPassword, newPassword);
+      } catch (error) {
+        guardSession(error);
+      }
+    },
+    [token, guardSession]
+  );
 
   const isAuthScreen =
     screen === 'splash' ||
@@ -108,8 +181,13 @@ export default function App() {
             {screen === 'profile' && (
               <ProfilePage
                 user={user}
+                notifications={notifications}
                 onOpenAbout={() => navigate('about')}
                 onSignOut={handleSignOut}
+                onChangePassword={handleChangePassword}
+                onPhotoChange={handlePhotoChange}
+                onUpdateUser={handleUpdateUser}
+                onNotificationsChange={setNotifications}
               />
             )}
 
