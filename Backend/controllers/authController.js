@@ -82,10 +82,10 @@ const register = async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
 
-    if (!name || !email || !password || !phone) {
+    if (!name || !email || !password ) {
       return res.status(400).json({
         success: false,
-        message: "Please provide name, email, phone, and password",
+        message: "Please provide name, email  and password",
       });
     }
 
@@ -111,7 +111,7 @@ const register = async (req, res) => {
     const user = await User.create({
       name,
       email: normalizedEmail,
-      phone,
+      phone: phone ? phone.trim() : "",
       password: hashedPassword,
     });
 
