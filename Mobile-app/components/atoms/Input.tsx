@@ -1,5 +1,5 @@
 import { StyleSheet, TextInput } from 'react-native';
-import { colors, radius } from '../../styles/tokens';
+import { colors } from '../../styles/tokens';
 import type { InputProps } from '../../types/types';
 
 export const Input = ({ hasError, style, ...rest }: InputProps) => (

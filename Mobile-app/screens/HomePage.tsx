@@ -1,33 +1,47 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { ScanAction } from '../components/molecules/ScanAction';
-import { ContentTemplate } from '../components/templates/ContentTemplate';
-import { colors, radius, space } from '../styles/tokens';
-import type { HomePageProps } from '../types/types';
+import { NotificationScanSettings } from '../components/organisms/NotificationScanSettings';
+import { RecentScans } from '../components/organisms/RecentScans';
+import { ScanActivity } from '../components/organisms/ScanActivity';
+import { DashboardTemplate } from '../components/templates/DashboardTemplate';
+import type { ScanHistoryState } from '../features/scan/useScanHistory';
+import { dashboardColors, space } from '../styles/tokens';
+import type { ScanMode } from '../types/types';
 
-export const HomePage = ({ onScan }: HomePageProps) => (
-  <ContentTemplate title="RED FLAG" description="Check for signs of online scams.">
-    <View style={styles.intro}>
-      <Text accessibilityRole="header" style={styles.title}>Something look suspicious?</Text>
-      <Text style={styles.body}>Check it before you click a link, reply, or share personal information.</Text>
+interface HomePageProps {
+  name: string;
+  onScan: (mode: ScanMode) => void;
+  history: ScanHistoryState | null;
+  onClearHistory: () => void;
+}
+
+export const HomePage = ({ name, onScan, history, onClearHistory }: HomePageProps) => (
+  <DashboardTemplate firstName={name.trim().split(/\s+/)[0]}>
+    <NotificationScanSettings />
+    <ScanActivity entries={history?.entries ?? null} />
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={styles.heading}>Scan something</Text>
+      <View style={styles.actions}>
+        <ScanAction
+          icon="message"
+          title="Check a message"
+          description="Scan pasted text"
+          onPress={() => onScan('message')}
+        />
+        <ScanAction
+          icon="link"
+          title="Check a link"
+          description="Scan a website URL"
+          onPress={() => onScan('link')}
+        />
+      </View>
     </View>
-    <View style={styles.actions}>
-      <ScanAction
-        title="Check a link"
-        description="Paste a URL to look for signs of a suspicious site."
-        onPress={() => onScan('link')}
-      />
-      <ScanAction
-        title="Check a message"
-        description="Paste the text of a message you received."
-        onPress={() => onScan('message')}
-      />
-    </View>
-  </ContentTemplate>
+    <RecentScans history={history} onClear={onClearHistory} />
+  </DashboardTemplate>
 );
 
 const styles = StyleSheet.create({
-  intro: { gap: space.s1, padding: space.s3, backgroundColor: colors.primary, borderRadius: radius },
-  title: { color: colors.onPrimary, fontSize: 24, lineHeight: 30, fontWeight: '700' },
-  body: { color: colors.onPrimary, fontSize: 15, lineHeight: 22 },
-  actions: { gap: space.s2 },
+  section: { gap: space.s1 },
+  heading: { color: dashboardColors.text, fontSize: 16, lineHeight: 22, fontWeight: '700' },
+  actions: { flexDirection: 'row', gap: 10 },
 });

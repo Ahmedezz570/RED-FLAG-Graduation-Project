@@ -1,6 +1,6 @@
 import type { ScanMode, ScanRequest, ScanResult } from '../../types/types';
 
-const examples: Record<ScanMode, ScanResult> = {
+export const demoScanResults: Record<ScanMode, ScanResult> = {
   message: {
     verdict: 'caution',
     reason: 'This example asks for a card number and verification code to claim a prize.',
@@ -15,5 +15,5 @@ const examples: Record<ScanMode, ScanResult> = {
 
 export const mockScan: ScanRequest = async (mode) => {
   await new Promise((resolve) => setTimeout(resolve, 500));
-  return examples[mode];
+  return demoScanResults[mode];
 };

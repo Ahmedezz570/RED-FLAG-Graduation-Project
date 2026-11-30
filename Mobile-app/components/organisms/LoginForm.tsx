@@ -77,7 +77,7 @@ export const LoginForm = ({ onSubmit, onGoToRegister }: LoginFormProps) => {
       />
 
       <View style={styles.bottom}>
-        <Text style={styles.normalText}>Don't have an account? </Text>
+        <Text style={styles.normalText}>Don&apos;t have an account?{' '}</Text>
         <Pressable onPress={onGoToRegister}>
           <Text style={styles.linkText}>Create New Account</Text>
         </Pressable>

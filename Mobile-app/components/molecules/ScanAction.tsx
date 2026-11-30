@@ -1,13 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, space } from '../../styles/tokens';
+import { dashboardColors } from '../../styles/tokens';
+import type { IconName } from '../../types/types';
+import { Icon } from '../atoms/Icon';
 
 interface ScanActionProps {
+  icon: IconName;
   title: string;
   description: string;
   onPress: () => void;
 }
 
-export const ScanAction = ({ title, description, onPress }: ScanActionProps) => (
+export const ScanAction = ({ icon, title, description, onPress }: ScanActionProps) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={title}
@@ -15,28 +18,36 @@ export const ScanAction = ({ title, description, onPress }: ScanActionProps) => 
     onPress={onPress}
     style={({ pressed }) => [styles.card, pressed && styles.pressed]}
   >
+    <View aria-hidden style={styles.icon}>
+      <Icon name={icon} size={18} color={dashboardColors.accent} />
+    </View>
     <View style={styles.content}>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>
     </View>
-    <Text accessible={false} aria-hidden style={styles.arrow}>→</Text>
   </Pressable>
 );
 
 const styles = StyleSheet.create({
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s2,
-    minHeight: 88,
-    padding: space.s2,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius,
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-start',
+    gap: 9,
+    padding: 13,
+    borderRadius: 16,
+    backgroundColor: dashboardColors.surface,
   },
-  pressed: { backgroundColor: colors.border },
-  content: { flex: 1, gap: 4 },
-  title: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  description: { color: colors.muted, fontSize: 15, lineHeight: 21 },
-  arrow: { color: colors.primary, fontSize: 24 },
+  pressed: { backgroundColor: dashboardColors.accentSoft },
+  icon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: dashboardColors.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: { gap: 2 },
+  title: { color: dashboardColors.text, fontSize: 14, lineHeight: 19, fontWeight: '700' },
+  description: { color: dashboardColors.muted, fontSize: 12, lineHeight: 17 },
 });

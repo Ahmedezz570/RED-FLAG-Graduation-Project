@@ -12,13 +12,14 @@ import { ProfilePage } from './screens/ProfilePage';
 import { AboutPage } from './screens/AboutPage';
 
 import { TabBar } from './components/organisms/TabBar';
-import { colors } from './styles/tokens';
+import { useScanHistory } from './features/scan/useScanHistory';
+import { colors, dashboardColors } from './styles/tokens';
 import {
   ApiError,
   changePassword,
   toProfileUser,
   uploadProfileImage,
-  updateMe
+  updateMe,
 } from './services/api';
 
 import type {
@@ -51,6 +52,7 @@ export default function App() {
   const [user, setUser] = useState<ProfileUser>(EMPTY_USER);
   const [token, setToken] = useState<string | null>(null);
   const [scanMode, setScanMode] = useState<ScanMode>('message');
+  const { history, recordScan, clearHistory } = useScanHistory();
   const [notifications, setNotifications] = useState<NotificationSettings>(DEFAULT_NOTIFICATIONS);
 
   const navigate = useCallback((nextScreen: AppScreen) => {
@@ -167,15 +169,16 @@ const handlePhotoChange = useCallback(
 
       {!isAuthScreen && (
         <View style={styles.main}>
-          <View style={styles.body}>
+          <View style={[styles.body, screen === 'home' && styles.dashboard]}>
             {screen === 'home' && (
-              <HomePage onScan={handleScan} />
+              <HomePage name={user.name} onScan={handleScan} history={history} onClearHistory={clearHistory} />
             )}
 
             {screen === 'scan' && (
               <AiScanPage
                 key={scanMode}
                 initialMode={scanMode}
+                onScanComplete={recordScan}
               />
             )}
 
@@ -183,7 +186,6 @@ const handlePhotoChange = useCallback(
               <ProfilePage
                 user={user}
                 notifications={notifications}
-                onOpenAbout={() => navigate('about')}
                 onSignOut={handleSignOut}
                 onChangePassword={handleChangePassword}
                 onPhotoChange={handlePhotoChange}
@@ -225,4 +227,5 @@ const styles = StyleSheet.create({
       default: 32,
     }),
   },
+  dashboard: { backgroundColor: dashboardColors.canvas },
 });

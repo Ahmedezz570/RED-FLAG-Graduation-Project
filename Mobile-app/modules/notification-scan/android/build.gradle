@@ -1,0 +1,19 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.redflag.notifications'
+version = '1.0.0'
+
+android {
+  namespace 'com.redflag.notifications'
+  defaultConfig {
+    versionCode 1
+    versionName project.version.toString()
+  }
+}
+
+dependencies {
+  implementation 'androidx.core:core-ktx:1.17.0'
+}
