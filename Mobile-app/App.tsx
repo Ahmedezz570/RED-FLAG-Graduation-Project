@@ -1,5 +1,5 @@
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
@@ -13,10 +13,14 @@ import { AboutPage } from './screens/AboutPage';
 
 import { TabBar } from './components/organisms/TabBar';
 import { useScanHistory } from './features/scan/useScanHistory';
+import { toScanResult } from './features/scan/scanHistory';
+import { notificationScanModule } from './features/notifications/notificationScanModule';
 import { colors, dashboardColors } from './styles/tokens';
 import {
   ApiError,
+  API_URL,
   changePassword,
+  scanInput,
   toProfileUser,
   uploadProfileImage,
   updateMe,
@@ -27,6 +31,7 @@ import type {
   NotificationSettings,
   ProfileUser,
   ScanMode,
+  ScanRequest,
   TabName,
 } from './types/types';
 
@@ -47,12 +52,14 @@ const notify = (title: string, message: string) => {
   else Alert.alert(title, message);
 };
 
+const notificationScanner = notificationScanModule;
+
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('splash');
   const [user, setUser] = useState<ProfileUser>(EMPTY_USER);
   const [token, setToken] = useState<string | null>(null);
+  const activeToken = useRef<string | null>(null);
   const [scanMode, setScanMode] = useState<ScanMode>('message');
-  const { history, recordScan, clearHistory } = useScanHistory();
   const [notifications, setNotifications] = useState<NotificationSettings>(DEFAULT_NOTIFICATIONS);
 
   const navigate = useCallback((nextScreen: AppScreen) => {
@@ -65,6 +72,8 @@ export default function App() {
   }, [navigate]);
 
   const handleAuthenticated = useCallback((authUser: ProfileUser, authToken: string) => {
+    activeToken.current = authToken;
+    notificationScanner?.setSession?.(API_URL, authToken);
     setUser(authUser);
     setToken(authToken);
     navigate('home');
@@ -76,11 +85,36 @@ export default function App() {
   }, [navigate]);
 
   const handleSignOut = useCallback(() => {
+    activeToken.current = null;
+    notificationScanner?.setSession?.(API_URL, null);
     setUser(EMPTY_USER);
     setToken(null);
     setNotifications(DEFAULT_NOTIFICATIONS);
     navigate('login');
   }, [navigate]);
+
+  useEffect(() => () => notificationScanner?.setSession?.(API_URL, null), []);
+
+  const expireSession = useCallback((expiredToken: string) => {
+    if (activeToken.current !== expiredToken) return;
+    handleSignOut();
+    notify('Session expired', 'Please log in again.');
+  }, [handleSignOut]);
+
+  const { history, refreshHistory } = useScanHistory(token, expireSession);
+
+  const scan = useCallback<ScanRequest>(async (mode, input) => {
+    if (!token) throw new ApiError('Log in to run a scan.', 401);
+    try {
+      const result = toScanResult(await scanInput(token, mode, input));
+      if (!result) throw new ApiError('The scanner returned an invalid result. Please try again.', 502);
+      if (activeToken.current === token) refreshHistory();
+      return result;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) expireSession(token);
+      throw error;
+    }
+  }, [token, refreshHistory, expireSession]);
 
   const guardSession = useCallback(
     (error: unknown): never => {
@@ -171,14 +205,14 @@ const handlePhotoChange = useCallback(
         <View style={styles.main}>
           <View style={[styles.body, screen === 'home' && styles.dashboard]}>
             {screen === 'home' && (
-              <HomePage name={user.name} onScan={handleScan} history={history} onClearHistory={clearHistory} />
+              <HomePage name={user.name} onScan={handleScan} history={history} onRetryHistory={refreshHistory} />
             )}
 
             {screen === 'scan' && (
               <AiScanPage
                 key={scanMode}
                 initialMode={scanMode}
-                onScanComplete={recordScan}
+                scan={scan}
               />
             )}
 

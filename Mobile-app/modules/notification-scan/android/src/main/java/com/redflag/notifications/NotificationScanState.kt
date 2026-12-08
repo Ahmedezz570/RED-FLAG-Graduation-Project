@@ -10,7 +10,11 @@ import androidx.core.app.NotificationManagerCompat
 import java.util.concurrent.CopyOnWriteArraySet
 
 internal enum class CheckOutcome(val value: String) {
-  FLAGGED("flagged"), NO_MATCH("no-match"), NO_TEXT("no-text")
+  FLAGGED("flagged"), NO_MATCH("no-match"), NO_TEXT("no-text"), UNAVAILABLE("unavailable")
+}
+
+internal class NotificationScanSession(val apiUrl: String, val token: String) {
+  val identity = Any()
 }
 
 internal object NotificationScanState {
@@ -23,6 +27,11 @@ internal object NotificationScanState {
   private const val CHECK_SOURCE = "checkSource"
   private const val CHECK_OUTCOME = "checkOutcome"
   private val observers = CopyOnWriteArraySet<() -> Unit>()
+  private val historyObservers = CopyOnWriteArraySet<() -> Unit>()
+
+  @Volatile
+  var session: NotificationScanSession? = null
+    private set
 
   @Volatile
   var connected = false
@@ -31,6 +40,52 @@ internal object NotificationScanState {
   fun observe(observer: () -> Unit) { observers.add(observer) }
 
   fun stopObserving(observer: () -> Unit) { observers.remove(observer) }
+
+  fun observeHistory(observer: () -> Unit) { historyObservers.add(observer) }
+
+  fun stopObservingHistory(observer: () -> Unit) { historyObservers.remove(observer) }
+
+  @Synchronized
+  fun setSession(context: Context, apiUrl: String, token: String?) {
+    if (token != null && session?.token == token && session?.apiUrl == apiUrl) return
+    setEnabled(context, false)
+    session = token?.let { NotificationScanSession(apiUrl, it) }
+    preferences(context).edit()
+      .remove(CHECK_SOURCE).remove(CHECK_OUTCOME).remove(CHECK_TIME)
+      .remove(WARNING_SOURCE).remove(WARNING_REASON).remove(WARNING_TIME)
+      .apply()
+    notifyObservers()
+  }
+
+  @Synchronized
+  fun setEnabled(context: Context, enabled: Boolean): Boolean {
+    val pref = preferences(context)
+    val activate = enabled && session != null && hasAccess(context)
+    if (pref.getBoolean(ENABLED, false) != activate) {
+      // Work queued before disabling protection belongs to the previous session instance.
+      session = session?.let { NotificationScanSession(it.apiUrl, it.token) }
+      pref.edit().putBoolean(ENABLED, activate).apply()
+    }
+    return activate
+  }
+
+  @Synchronized
+  fun isActive(context: Context, expected: NotificationScanSession): Boolean =
+    session === expected && connected && hasAccess(context) && preferences(context).getBoolean(ENABLED, false)
+
+  @Synchronized
+  fun publishScan(
+    context: Context,
+    expected: NotificationScanSession,
+    scan: AutomaticScan,
+    saved: Boolean,
+    onWarning: (String) -> Unit
+  ) {
+    if (!isActive(context, expected)) return
+    saveCheck(context, scan, scan.takeIf { it.reason != null })
+    scan.reason?.let(onWarning)
+    if (saved) historyObservers.forEach { it() }
+  }
 
   fun setListenerConnected(value: Boolean) {
     if (connected == value) return
@@ -119,7 +174,7 @@ internal object NotificationScanState {
       )
     }
     return mapOf(
-      "enabled" to (access && prefs.getBoolean(ENABLED, false)),
+      "enabled" to (session != null && access && prefs.getBoolean(ENABLED, false)),
       "hasAccess" to access,
       "canAlert" to canAlert(context),
       "connected" to (access && connected),

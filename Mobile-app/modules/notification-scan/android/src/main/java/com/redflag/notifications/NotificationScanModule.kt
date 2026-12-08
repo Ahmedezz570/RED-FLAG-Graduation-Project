@@ -14,14 +14,24 @@ class NotificationScanModule : Module() {
     get() = requireNotNull(appContext.reactContext)
 
   private val onStateChanged: () -> Unit = { sendEvent("onScanStateChanged") }
+  private val onHistoryChanged: () -> Unit = { sendEvent("onHistoryChanged") }
 
   override fun definition() = ModuleDefinition {
     Name("RedFlagNotificationScan")
-    Events("onScanStateChanged")
+    Events("onScanStateChanged", "onHistoryChanged")
 
     OnStartObserving("onScanStateChanged") { NotificationScanState.observe(onStateChanged) }
     OnStopObserving("onScanStateChanged") { NotificationScanState.stopObserving(onStateChanged) }
-    OnDestroy { NotificationScanState.stopObserving(onStateChanged) }
+    OnStartObserving("onHistoryChanged") { NotificationScanState.observeHistory(onHistoryChanged) }
+    OnStopObserving("onHistoryChanged") { NotificationScanState.stopObservingHistory(onHistoryChanged) }
+    OnDestroy {
+      NotificationScanState.stopObserving(onStateChanged)
+      NotificationScanState.stopObservingHistory(onHistoryChanged)
+    }
+
+    Function("setSession") { apiUrl: String, token: String? ->
+      NotificationScanState.setSession(context, apiUrl, token)
+    }
 
     Function("getState") {
       NotificationScanState.snapshot(context)
@@ -36,10 +46,7 @@ class NotificationScanModule : Module() {
     AsyncFunction("clearHistory") { ScanHistoryStore.clear(context) }
 
     Function("setEnabled") { enabled: Boolean ->
-      val activate = enabled && NotificationScanState.hasAccess(context)
-      NotificationScanState.preferences(context).edit()
-        .putBoolean(NotificationScanState.ENABLED, activate)
-        .apply()
+      val activate = NotificationScanState.setEnabled(context, enabled)
       if (activate) {
         NotificationScanState.createAlertChannel(context)
         if (!NotificationScanState.connected) {

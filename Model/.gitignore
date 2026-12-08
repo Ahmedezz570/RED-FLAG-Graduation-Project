@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 retrain_tmp/
 feedback.db
+/egyptian_scam_model/

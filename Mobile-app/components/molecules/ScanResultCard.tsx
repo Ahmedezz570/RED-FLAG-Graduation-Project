@@ -5,12 +5,11 @@ import { ScanVerdict } from '../atoms/ScanVerdict';
 
 interface ScanResultCardProps {
   result: ScanResult;
-  isDemo: boolean;
 }
 
-export const ScanResultCard = ({ result, isDemo }: ScanResultCardProps) => (
+export const ScanResultCard = ({ result }: ScanResultCardProps) => (
   <View accessibilityLiveRegion="polite" style={styles.card}>
-    <Text style={styles.label}>{isDemo ? 'Sample result' : 'Scan result'}</Text>
+    <Text style={styles.label}>Scan result</Text>
     <ScanVerdict verdict={result.verdict} heading />
     <Text style={styles.body}>{result.reason}</Text>
     <Text style={styles.label}>What to do next</Text>

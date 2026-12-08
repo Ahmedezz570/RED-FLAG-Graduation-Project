@@ -15,7 +15,7 @@ export const ScanActivity = ({ entries }: { entries: ScanHistoryEntry[] | null }
   const counts = { scam: 0, risky: 0, safe: 0 };
   for (const entry of entries ?? []) {
     const category = getHistoryCategory(entry);
-    if (category !== 'unreadable') counts[category]++;
+    counts[category]++;
   }
   const scanned = (
     <ScanStat label="Scanned" value={entries ? counts.scam + counts.risky + counts.safe : null}

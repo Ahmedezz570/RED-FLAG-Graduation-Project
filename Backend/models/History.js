@@ -25,6 +25,8 @@ const historySchema = new mongoose.Schema(
       default: "unknown",
     },
 
+    notificationId: String,
+
     result: {
       type: mongoose.Schema.Types.Mixed,
       required: true,
@@ -34,5 +36,10 @@ const historySchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+historySchema.index({ user: 1, notificationId: 1 }, {
+  unique: true,
+  partialFilterExpression: { notificationId: { $type: "string" } },
+});
 
 module.exports = mongoose.model("History", historySchema);

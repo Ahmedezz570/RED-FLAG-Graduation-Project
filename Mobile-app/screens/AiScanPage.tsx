@@ -1,24 +1,15 @@
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Logo } from '../components/atoms';
 import { ScanForm } from '../components/organisms/ScanForm';
-import { mockScan } from '../features/scan/mockScan';
-import type { RecordScan } from '../features/scan/scanHistory';
 import { colors, space } from '../styles/tokens';
 import type { ScanMode, ScanRequest } from '../types/types';
 
 interface AiScanPageProps {
-  scan?: ScanRequest;
+  scan: ScanRequest;
   initialMode?: ScanMode;
-  onScanComplete: RecordScan;
 }
 
-export const AiScanPage = ({ scan, initialMode, onScanComplete }: AiScanPageProps) => {
-  const isDemo = !scan;
-  const performScan: ScanRequest = async (mode, input) => {
-    const result = await (scan ?? mockScan)(mode, input);
-    onScanComplete(mode, input, result.verdict, isDemo);
-    return result;
-  };
+export const AiScanPage = ({ scan, initialMode }: AiScanPageProps) => {
 
   return (
     <KeyboardAvoidingView
@@ -34,8 +25,7 @@ export const AiScanPage = ({ scan, initialMode, onScanComplete }: AiScanPageProp
               <Text style={styles.description}>Check a message or link for signs of a scam.</Text>
             </View>
           </View>
-          {isDemo && <Text style={styles.description}>Demo mode shows sample results.</Text>}
-          <ScanForm scan={performScan} isDemo={isDemo} initialMode={initialMode} />
+          <ScanForm scan={scan} initialMode={initialMode} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

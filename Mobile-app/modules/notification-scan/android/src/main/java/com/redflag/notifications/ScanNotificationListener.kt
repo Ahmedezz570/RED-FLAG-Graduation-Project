@@ -9,9 +9,11 @@ import android.os.SystemClock
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 class ScanNotificationListener : NotificationListenerService() {
   private data class Message(val sender: String?, val body: String, val id: String)
@@ -29,6 +31,11 @@ class ScanNotificationListener : NotificationListenerService() {
     "com.sec.android.app.sbrowser" to "Samsung Internet"
   )
   private val recentWarnings = linkedMapOf<Pair<String, Int>, Long>()
+  private val recentMessages = linkedSetOf<String>()
+  private val scanner = ThreadPoolExecutor(
+    1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(16), ThreadPoolExecutor.DiscardPolicy()
+  )
+  private var previousSessionId: Any? = null
 
   override fun onListenerConnected() {
     super.onListenerConnected()
@@ -42,37 +49,60 @@ class ScanNotificationListener : NotificationListenerService() {
 
   override fun onDestroy() {
     NotificationScanState.setListenerConnected(false)
+    scanner.shutdownNow()
     super.onDestroy()
   }
 
   override fun onNotificationPosted(entry: StatusBarNotification) {
-    if (!NotificationScanState.preferences(this).getBoolean(NotificationScanState.ENABLED, false)) return
+    val session = NotificationScanState.session ?: return
+    if (!NotificationScanState.isActive(this, session)) return
     val source = supportedApps[entry.packageName]
       ?: if (entry.packageName == Telephony.Sms.getDefaultSmsPackage(this)) "Messages" else return
     val ignoredFlags = Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY
     if ((entry.notification.flags and ignoredFlags) != 0) return
 
-    val now = System.currentTimeMillis()
-    val scans = messages(entry).map { message ->
-      val risk = NotificationRisk.classify(message.body)
-      AutomaticScan(
-        source = source,
-        outcome = if (risk == null) CheckOutcome.NO_MATCH else CheckOutcome.FLAGGED,
-        completedAt = now,
-        reason = risk?.warning,
-        sender = message.sender,
-        message = message.body,
-        notificationId = message.id
-      )
+    val messages = messages(entry)
+    if (messages.isEmpty()) return
+    val app = entry.packageName
+    scanner.execute { scanMessages(session, source, app, messages) }
+  }
+
+  private fun scanMessages(session: NotificationScanSession, source: String, app: String, messages: List<Message>) {
+    if (previousSessionId !== session.identity) {
+      recentMessages.clear()
+      recentWarnings.clear()
+      previousSessionId = session.identity
     }
-    val added = runCatching { ScanHistoryStore.addAutomatic(this, scans) }.getOrElse {
-      Log.w("RedFlagScan", "Could not add notification check to history")
-      return
+
+    var modelAvailable = true
+    for (message in messages) {
+      if (!NotificationScanState.isActive(this, session)) return
+      if (message.id in recentMessages) continue
+
+      val result = if (modelAvailable) runCatching {
+        scanNotification(session, source, message.sender, message.body, message.id)
+      }.getOrNull() else null
+      modelAvailable = result != null
+
+      val reason = when {
+        result == null -> NotificationRisk.classify(message.body)?.let { "${it.warning} (Local check)" }
+        result.flagged -> result.reason ?: "The AI scanner found signs of a possible scam."
+        else -> null
+      }
+      val outcome = when {
+        reason != null -> CheckOutcome.FLAGGED
+        result != null -> CheckOutcome.NO_MATCH
+        else -> CheckOutcome.UNAVAILABLE
+      }
+      if (result != null) {
+        recentMessages.add(message.id)
+        if (recentMessages.size > 256) recentMessages.remove(recentMessages.first())
+      }
+      val scan = AutomaticScan(source, outcome, System.currentTimeMillis(), reason)
+      NotificationScanState.publishScan(this, session, scan, saved = result != null) { warning ->
+        if (!alreadyWarned(app to message.body.hashCode())) postWarning(source, warning)
+      }
     }
-    val latest = added.lastOrNull() ?: return
-    val warning = added.lastOrNull { it.reason != null && !alreadyWarned(entry.packageName to it.message.hashCode()) }
-    NotificationScanState.saveCheck(this, latest, warning)
-    warning?.reason?.let { postWarning(source, it) }
   }
 
   private fun messages(entry: StatusBarNotification): List<Message> {

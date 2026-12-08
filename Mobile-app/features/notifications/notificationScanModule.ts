@@ -1,7 +1,7 @@
 import { NativeModule, requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
-export type NotificationOutcome = 'flagged' | 'no-match' | 'no-text';
+export type NotificationOutcome = 'flagged' | 'no-match' | 'no-text' | 'unavailable';
 
 interface ScanWarning {
   source: string;
@@ -24,7 +24,11 @@ export interface NotificationScanState {
   lastCheck: NotificationCheck | null;
 }
 
-declare class NotificationScanModule extends NativeModule<{ onScanStateChanged: () => void }> {
+declare class NotificationScanModule extends NativeModule<{
+  onScanStateChanged: () => void;
+  onHistoryChanged: () => void;
+}> {
+  setSession(apiUrl: string, token: string | null): void;
   getState(): NotificationScanState;
   setEnabled(enabled: boolean): NotificationScanState;
   openAccessSettings(): void;
@@ -34,6 +38,8 @@ declare class NotificationScanModule extends NativeModule<{ onScanStateChanged: 
   clearHistory(): Promise<string>;
 }
 
-export const notificationScanModule = Platform.OS === 'android'
+const nativeModule = Platform.OS === 'android'
   ? requireOptionalNativeModule<NotificationScanModule>('RedFlagNotificationScan')
   : null;
+
+export const notificationScanModule = typeof nativeModule?.setSession === 'function' ? nativeModule : null;

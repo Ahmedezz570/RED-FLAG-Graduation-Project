@@ -12,10 +12,10 @@ interface HomePageProps {
   name: string;
   onScan: (mode: ScanMode) => void;
   history: ScanHistoryState | null;
-  onClearHistory: () => void;
+  onRetryHistory: () => void;
 }
 
-export const HomePage = ({ name, onScan, history, onClearHistory }: HomePageProps) => (
+export const HomePage = ({ name, onScan, history, onRetryHistory }: HomePageProps) => (
   <DashboardTemplate firstName={name.trim().split(/\s+/)[0]}>
     <NotificationScanSettings />
     <ScanActivity entries={history?.entries ?? null} />
@@ -36,7 +36,7 @@ export const HomePage = ({ name, onScan, history, onClearHistory }: HomePageProp
         />
       </View>
     </View>
-    <RecentScans history={history} onClear={onClearHistory} />
+    <RecentScans history={history} onRetry={onRetryHistory} />
   </DashboardTemplate>
 );
 

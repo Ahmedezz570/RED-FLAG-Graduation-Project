@@ -31,3 +31,9 @@ If you want to explore the complete project roadmap and development plan week by
  *[View Project Sprints](Sprints/)*
 
 Each sprint includes its duration, objectives, and detailed tasks.
+
+## Test mobile scanning locally
+
+Run the model service on port `8000` using the [model setup instructions](Model/Readme). Run the Express backend with `PORT=7000`, a development `MONGO_URI`, a `JWT_SECRET`, `AI_MODEL_URL=http://127.0.0.1:8000`, and an `AI_API_KEY` that matches the model service's `REDFLAG_API_KEY`.
+
+Set `EXPO_PUBLIC_API_URL` in `Mobile-app/.env.local` to the Express URL including `/api`. Use `http://10.0.2.2:7000/api` on the Android emulator or your computer's LAN address on a physical device. Use an Android development build for notification access. After signing in, turn on notification scanning from Home to allow sending notification text to the backend.

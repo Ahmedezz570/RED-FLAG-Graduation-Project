@@ -8,12 +8,12 @@ import { ScanHistoryItem } from '../molecules/ScanHistoryItem';
 
 interface RecentScansProps {
   history: ScanHistoryState | null;
-  onClear: () => void;
+  onRetry: () => void;
 }
 
 const PREVIEW_COUNT = 3;
 
-export const RecentScans = ({ history, onClear }: RecentScansProps) => {
+export const RecentScans = ({ history, onRetry }: RecentScansProps) => {
   const [expandedId, setExpandedId] = useState<ScanHistoryEntry['id'] | null>(null);
   const [showAll, setShowAll] = useState(false);
   const entries = history?.entries ?? [];
@@ -25,13 +25,6 @@ export const RecentScans = ({ history, onClear }: RecentScansProps) => {
       <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.title}>Recent scans</Text>
         <View style={styles.actions}>
-          {entries.length > 0 && (!canExpand || showAll) && (
-            <Button title="Clear history" variant="link" onPress={() => {
-              setExpandedId(null);
-              setShowAll(false);
-              onClear();
-            }} />
-          )}
           {canExpand && (
             <Button title={showAll ? 'Show less' : 'See all'} variant="link" onPress={() => {
               setExpandedId(null);
@@ -42,14 +35,13 @@ export const RecentScans = ({ history, onClear }: RecentScansProps) => {
       </View>
 
       {history?.error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {history.error === 'read'
-            ? 'Some saved scans couldn’t be loaded.'
-            : 'Changes to history couldn’t be saved on this device.'}
-        </Text>
+        <View>
+          <Text accessibilityRole="alert" style={styles.error}>{history.error}</Text>
+          <Button title="Retry history" variant="link" onPress={onRetry} />
+        </View>
       )}
 
-      {entries.length === 0 && (
+      {entries.length === 0 && !history?.error && (
         <Text style={styles.empty}>
           {history ? 'Your completed scans will appear here.' : 'Loading scan history…'}
         </Text>

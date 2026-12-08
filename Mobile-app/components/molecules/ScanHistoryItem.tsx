@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { getHistoryCategory, getHistoryDetails, notificationOutcomeLabels, type ScanHistoryEntry } from '../../features/scan/scanHistory';
+import { getHistoryCategory, type ScanHistoryEntry } from '../../features/scan/scanHistory';
 import { dashboardColors, space } from '../../styles/tokens';
 import { Icon } from '../atoms/Icon';
 
@@ -17,18 +17,14 @@ const outcomes = {
   scam: { label: 'Likely scam', icon: 'alert', color: dashboardColors.scam, background: dashboardColors.scamSoft },
   risky: { label: 'Risky', icon: 'alert', color: dashboardColors.risky, background: dashboardColors.riskySoft },
   safe: { label: 'No flags', icon: 'check', color: dashboardColors.safe, background: dashboardColors.safeSoft },
-  unreadable: { label: 'No text', icon: 'info', color: dashboardColors.muted, background: dashboardColors.accentSoft },
 } as const;
 
 export const ScanHistoryItem = ({ entry, expanded, onToggle }: ScanHistoryItemProps) => {
-  const automatic = entry.kind === 'automatic';
-  const title = automatic ? entry.sender || entry.source : entry.mode === 'message' ? 'Message check' : 'Link check';
-  const origin = automatic ? `${entry.source} · Automatic` : entry.isDemo ? 'Manual · Demo' : 'Manual';
-  const caption = !automatic && entry.hostname ? `${origin} · ${entry.hostname}` : origin;
+  const title = entry.automatic ? entry.source : entry.mode === 'message' ? 'Message check' : 'Link check';
+  const caption = entry.automatic ? 'Automatic' : 'Manual';
   const outcome = outcomes[getHistoryCategory(entry)];
   const scannedAt = new Date(entry.completedAt);
   const when = (scannedAt.toDateString() === new Date().toDateString() ? time : day).format(scannedAt);
-  const details = expanded ? getHistoryDetails(entry) : null;
 
   return (
     <View style={styles.card}>
@@ -43,7 +39,7 @@ export const ScanHistoryItem = ({ entry, expanded, onToggle }: ScanHistoryItemPr
         </View>
         <View style={styles.content}>
           <Text numberOfLines={1} style={styles.title}>{title}</Text>
-          {entry.message && <Text numberOfLines={2} style={styles.preview}>{entry.message}</Text>}
+          <Text numberOfLines={2} style={styles.preview}>{entry.input}</Text>
           <Text numberOfLines={1} style={styles.meta}>{caption}</Text>
         </View>
         <View style={styles.status}>
@@ -53,32 +49,23 @@ export const ScanHistoryItem = ({ entry, expanded, onToggle }: ScanHistoryItemPr
               <Icon name="chevron-down" size={12} color={dashboardColors.muted} />
             </View>
           </View>
-          <Text
-            accessibilityLabel={automatic ? notificationOutcomeLabels[entry.outcome] : undefined}
-            style={[styles.outcome, { color: outcome.color, backgroundColor: outcome.background }]}
-          >
+          <Text style={[styles.outcome, { color: outcome.color, backgroundColor: outcome.background }]}>
             {outcome.label}
           </Text>
         </View>
       </Pressable>
 
-      {details && (
+      {expanded && (
         <View style={styles.details}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.meta}>{caption}</Text>
           <Text style={styles.meta}>{dateTime.format(scannedAt)}</Text>
-          {(automatic || entry.mode === 'message') && (
-            <>
-              <Text style={styles.label}>Message</Text>
-              <Text selectable={!!entry.message} style={styles.body}>
-                {entry.message ?? 'Message text wasn’t saved for this scan.'}
-              </Text>
-            </>
-          )}
+          <Text style={styles.label}>{entry.mode === 'message' ? 'Message' : 'Link'}</Text>
+          <Text selectable style={styles.body}>{entry.input}</Text>
           <Text style={styles.label}>Why this result</Text>
-          <Text style={styles.body}>{details.reason}</Text>
+          <Text style={styles.body}>{entry.reason}</Text>
           <Text style={styles.label}>What to do next</Text>
-          <Text style={styles.body}>{details.nextStep}</Text>
+          <Text style={styles.body}>{entry.nextStep}</Text>
         </View>
       )}
     </View>

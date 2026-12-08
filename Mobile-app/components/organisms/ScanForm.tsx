@@ -6,6 +6,7 @@ import { Button } from '../atoms';
 import { FormField } from '../molecules';
 import { ScanModeTabs } from '../molecules/ScanModeTabs';
 import { ScanResultCard } from '../molecules/ScanResultCard';
+import { getErrorMessage } from '../../services/api';
 
 type ScanStatus =
   | { kind: 'idle' | 'loading' }
@@ -19,7 +20,6 @@ interface ScanDraft {
 
 interface ScanFormProps {
   scan: ScanRequest;
-  isDemo: boolean;
   initialMode?: ScanMode;
 }
 
@@ -41,7 +41,7 @@ function validate(mode: ScanMode, input: string): string | undefined {
   return 'Enter a full link starting with https:// or http://.';
 }
 
-export const ScanForm = ({ scan, isDemo, initialMode = 'message' }: ScanFormProps) => {
+export const ScanForm = ({ scan, initialMode = 'message' }: ScanFormProps) => {
   const [mode, setMode] = useState<ScanMode>(initialMode);
   const [drafts, setDrafts] = useState<Record<ScanMode, ScanDraft>>({
     message: emptyDraft,
@@ -71,8 +71,8 @@ export const ScanForm = ({ scan, isDemo, initialMode = 'message' }: ScanFormProp
     try {
       const result = await scan(mode, value);
       setStatus(mode, { kind: 'complete', result });
-    } catch {
-      setStatus(mode, { kind: 'failed', message: 'The scan could not finish. Please try again.' });
+    } catch (error) {
+      setStatus(mode, { kind: 'failed', message: getErrorMessage(error) });
     } finally {
       pending.current.delete(mode);
     }
@@ -103,7 +103,7 @@ export const ScanForm = ({ scan, isDemo, initialMode = 'message' }: ScanFormProp
       {status.kind === 'failed' && (
         <Text accessibilityRole="alert" style={styles.error}>{status.message}</Text>
       )}
-      {status.kind === 'complete' && <ScanResultCard result={status.result} isDemo={isDemo} />}
+      {status.kind === 'complete' && <ScanResultCard result={status.result} />}
     </View>
   );
 };

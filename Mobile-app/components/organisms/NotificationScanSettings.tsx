@@ -7,9 +7,10 @@ import { NotificationScanToggle } from '../molecules/NotificationScanToggle';
 
 const scanDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 const checkOutcome = {
-  'no-match': 'No scam rule matched.',
+  'no-match': 'The scan found no obvious scam signals.',
   'no-text': 'Android provided no notification text to check.',
   flagged: 'Suspicious text flagged.',
+  unavailable: 'The AI scanner could not be reached.',
 };
 
 export const NotificationScanSettings = () => {
@@ -20,7 +21,7 @@ export const NotificationScanSettings = () => {
   const check = state?.lastCheck;
   const connected = state?.connected ?? false;
   const title = enabled ? (connected ? 'Protection is on' : 'Starting protection') : 'Protection is off';
-  let description = 'Scan incoming notifications';
+  let description = 'Send notification text to Red Flag for scanning and save results to your account.';
   if (!supported) description = 'Available in the standalone Android app.';
   else if (enabled) description = connected ? 'Listening for notifications' : 'Waiting for Android to connect';
 

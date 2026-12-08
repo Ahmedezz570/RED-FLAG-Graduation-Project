@@ -1,6 +1,7 @@
 import type { ProfileUser } from '../types/types';
 
-export const API_URL = 'https://red-flag-graduation-project.vercel.app/api';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '') ||
+  'https://red-flag-graduation-project.vercel.app/api';
 
 const REQUEST_TIMEOUT_MS = 30000;
 const UPLOAD_TIMEOUT_MS = 60000;
@@ -34,14 +35,20 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT';
   token?: string;
   body?: unknown;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 const request = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {
-  const { method = 'GET', token, body } = options;
+  const { method = 'GET', token, body, timeoutMs = REQUEST_TIMEOUT_MS, signal } = options;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort);
+  const timer = setTimeout(abort, timeoutMs);
 
   let response: Response;
+  let payload: any = null;
   try {
     response = await fetch(`${API_URL}${path}`, {
       method,
@@ -52,18 +59,13 @@ const request = async <T>(path: string, options: RequestOptions = {}): Promise<T
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    payload = await response.json().catch(() => null);
   } catch (e: any) {
     console.log('FETCH_FAIL', `${API_URL}${path}`, e?.name, e?.message);
     throw new ApiError('Could not reach the server. Check your connection and try again.', 0);
   } finally {
     clearTimeout(timer);
-  }
-
-  let payload: any = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
+    signal?.removeEventListener('abort', abort);
   }
 
   if (!response.ok) {
@@ -79,6 +81,33 @@ const request = async <T>(path: string, options: RequestOptions = {}): Promise<T
 
 export const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+
+export interface ApiScanHistoryEntry {
+  _id: string;
+  type: 'message' | 'url';
+  input: string;
+  source: string;
+  notificationId?: string;
+  result: unknown;
+  createdAt: string;
+}
+
+export const scanInput = async (token: string, mode: 'message' | 'link', input: string) => {
+  const message = mode === 'message';
+  const response = await request<{ result?: unknown }>(message ? '/history/message' : '/history/url', {
+    method: 'POST',
+    token,
+    body: message ? { text: input } : { url: input },
+    timeoutMs: 40000,
+  });
+  return response?.result;
+};
+
+export const getScanHistory = async (token: string, signal: AbortSignal) => {
+  const response = await request<{ history: ApiScanHistoryEntry[] }>('/history', { token, signal });
+  if (!Array.isArray(response?.history)) throw new ApiError('Invalid scan history response.', 502);
+  return response.history;
+};
 
 
 const normalizePhoto = (image: ApiProfileImage | undefined): string | null => {
