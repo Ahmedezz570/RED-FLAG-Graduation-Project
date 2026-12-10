@@ -1,15 +1,12 @@
 import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '../components/atoms';
 import { AuthTemplate } from '../components/templates';
 import { RegisterForm } from '../components/organisms';
 import { colors } from '../styles/tokens';
 import {
   getErrorMessage,
-  getMe,
-  login,
   register,
-  toProfileUser,
+  signIn,
 } from '../services/api';
 
 import type {
@@ -32,9 +29,8 @@ export const RegisterPage = ({
   const handleSubmit = async (values: RegisterValues): Promise<string | null> => {
     try {
       await register(values.fullName, values.email, values.password);
-      const token = await login(values.email, values.password);
-      const me = await getMe(token);
-      onAuthenticated(toProfileUser(me), token);
+      const { user, session } = await signIn(values.email, values.password);
+      onAuthenticated(user, session);
       return null;
     } catch (error) {
       return getErrorMessage(error);

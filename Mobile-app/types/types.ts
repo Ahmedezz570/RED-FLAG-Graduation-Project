@@ -95,7 +95,13 @@ export interface SplashPageProps {
 
 export interface AuthPageProps {
   onNavigate: (screen: AppScreen) => void;
-  onAuthenticated: (user: ProfileUser, token: string) => void;
+  onAuthenticated: (user: ProfileUser, session: AppSession) => void;
+}
+
+export interface AppSession {
+  accountToken: string;
+  scanToken: string | null;
+  scanError?: string;
 }
 
 export type ScanMode = 'message' | 'link';

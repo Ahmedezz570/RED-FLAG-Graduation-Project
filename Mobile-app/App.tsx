@@ -19,6 +19,7 @@ import { colors, dashboardColors } from './styles/tokens';
 import {
   ApiError,
   API_URL,
+  USE_LOCAL_SCAN_API,
   changePassword,
   scanInput,
   toProfileUser,
@@ -28,6 +29,7 @@ import {
 
 import type {
   AppScreen,
+  AppSession,
   NotificationSettings,
   ProfileUser,
   ScanMode,
@@ -57,8 +59,11 @@ const notificationScanner = notificationScanModule;
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('splash');
   const [user, setUser] = useState<ProfileUser>(EMPTY_USER);
-  const [token, setToken] = useState<string | null>(null);
-  const activeToken = useRef<string | null>(null);
+  const [session, setSession] = useState<AppSession | null>(null);
+  const activeSession = useRef<AppSession | null>(null);
+  const token = session?.accountToken ?? null;
+  const scanToken = session?.scanToken ?? null;
+  const scanError = session?.scanError;
   const [scanMode, setScanMode] = useState<ScanMode>('message');
   const [notifications, setNotifications] = useState<NotificationSettings>(DEFAULT_NOTIFICATIONS);
 
@@ -71,13 +76,17 @@ export default function App() {
     navigate('login');
   }, [navigate]);
 
-  const handleAuthenticated = useCallback((authUser: ProfileUser, authToken: string) => {
-    activeToken.current = authToken;
-    notificationScanner?.setSession?.(API_URL, authToken);
+  const updateSession = useCallback((nextSession: AppSession | null) => {
+    activeSession.current = nextSession;
+    setSession(nextSession);
+  }, []);
+
+  const handleAuthenticated = useCallback((authUser: ProfileUser, authSession: AppSession) => {
+    updateSession(authSession);
+    notificationScanner?.setSession?.(API_URL, authSession.accountToken);
     setUser(authUser);
-    setToken(authToken);
     navigate('home');
-  }, [navigate]);
+  }, [navigate, updateSession]);
 
   const handleScan = useCallback((mode: ScanMode) => {
     setScanMode(mode);
@@ -85,36 +94,50 @@ export default function App() {
   }, [navigate]);
 
   const handleSignOut = useCallback(() => {
-    activeToken.current = null;
+    updateSession(null);
     notificationScanner?.setSession?.(API_URL, null);
     setUser(EMPTY_USER);
-    setToken(null);
     setNotifications(DEFAULT_NOTIFICATIONS);
     navigate('login');
-  }, [navigate]);
+  }, [navigate, updateSession]);
 
   useEffect(() => () => notificationScanner?.setSession?.(API_URL, null), []);
 
   const expireSession = useCallback((expiredToken: string) => {
-    if (activeToken.current !== expiredToken) return;
+    if (activeSession.current?.accountToken !== expiredToken) return;
     handleSignOut();
     notify('Session expired', 'Please log in again.');
   }, [handleSignOut]);
 
-  const { history, refreshHistory } = useScanHistory(token, expireSession);
+  const expireScanSession = useCallback((expiredToken: string) => {
+    const current = activeSession.current;
+    if (current?.scanToken !== expiredToken) return;
+    if (!USE_LOCAL_SCAN_API) {
+      expireSession(expiredToken);
+      return;
+    }
+    updateSession({
+      ...current,
+      scanToken: null,
+      scanError: 'The local scan session expired. Sign out and log in again to reconnect.',
+    });
+  }, [expireSession, updateSession]);
+
+  const { history, refreshHistory } = useScanHistory(scanToken, expireScanSession);
+  const homeHistory = scanError ? { entries: [], error: scanError } : history;
 
   const scan = useCallback<ScanRequest>(async (mode, input) => {
-    if (!token) throw new ApiError('Log in to run a scan.', 401);
+    if (!scanToken) throw new ApiError(scanError ?? 'Log in to run a scan.', 401);
     try {
-      const result = toScanResult(await scanInput(token, mode, input));
+      const result = toScanResult(await scanInput(scanToken, mode, input));
       if (!result) throw new ApiError('The scanner returned an invalid result. Please try again.', 502);
-      if (activeToken.current === token) refreshHistory();
+      if (activeSession.current?.scanToken === scanToken) refreshHistory();
       return result;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) expireSession(token);
+      if (error instanceof ApiError && error.status === 401) expireScanSession(scanToken);
       throw error;
     }
-  }, [token, refreshHistory, expireSession]);
+  }, [scanToken, scanError, refreshHistory, expireScanSession]);
 
   const guardSession = useCallback(
     (error: unknown): never => {
@@ -205,7 +228,12 @@ const handlePhotoChange = useCallback(
         <View style={styles.main}>
           <View style={[styles.body, screen === 'home' && styles.dashboard]}>
             {screen === 'home' && (
-              <HomePage name={user.name} onScan={handleScan} history={history} onRetryHistory={refreshHistory} />
+              <HomePage
+                name={user.name}
+                onScan={handleScan}
+                history={homeHistory}
+                onRetryHistory={scanToken ? refreshHistory : undefined}
+              />
             )}
 
             {screen === 'scan' && (

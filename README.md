@@ -32,6 +32,10 @@ If you want to explore the complete project roadmap and development plan week by
 
 Each sprint includes its duration, objectives, and detailed tasks.
 
+## Check the local web setup
+
+From the repo root, run `.\scripts\check-local-setup.cmd` on Windows or `node scripts/check-local-setup.cjs` on macOS or Linux. The checker reports missing dependencies, model files, Express settings, and local services. The Expo web preview uses Vercel for login and profiles and local Express for scans and history.
+
 ## Test mobile scanning locally
 
 Run the model service on port `8000` using the [model setup instructions](Model/Readme). Run the Express backend with `PORT=7000`, a development `MONGO_URI`, a `JWT_SECRET`, `AI_MODEL_URL=http://127.0.0.1:8000`, and an `AI_API_KEY` that matches the model service's `REDFLAG_API_KEY`.

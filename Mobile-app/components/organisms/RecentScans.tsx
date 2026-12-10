@@ -8,7 +8,7 @@ import { ScanHistoryItem } from '../molecules/ScanHistoryItem';
 
 interface RecentScansProps {
   history: ScanHistoryState | null;
-  onRetry: () => void;
+  onRetry?: () => void;
 }
 
 const PREVIEW_COUNT = 3;
@@ -37,7 +37,7 @@ export const RecentScans = ({ history, onRetry }: RecentScansProps) => {
       {history?.error && (
         <View>
           <Text accessibilityRole="alert" style={styles.error}>{history.error}</Text>
-          <Button title="Retry history" variant="link" onPress={onRetry} />
+          {onRetry && <Button title="Retry history" variant="link" onPress={onRetry} />}
         </View>
       )}
 

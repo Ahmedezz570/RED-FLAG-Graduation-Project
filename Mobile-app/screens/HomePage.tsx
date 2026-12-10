@@ -12,7 +12,7 @@ interface HomePageProps {
   name: string;
   onScan: (mode: ScanMode) => void;
   history: ScanHistoryState | null;
-  onRetryHistory: () => void;
+  onRetryHistory?: () => void;
 }
 
 export const HomePage = ({ name, onScan, history, onRetryHistory }: HomePageProps) => (

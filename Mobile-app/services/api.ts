@@ -1,9 +1,16 @@
-import type { ProfileUser } from '../types/types';
+import { Platform } from 'react-native';
+import type { AppSession, ProfileUser } from '../types/types';
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '') ||
-  'https://red-flag-graduation-project.vercel.app/api';
+const VERCEL_API_URL = 'https://red-flag-graduation-project.vercel.app/api';
+export const USE_LOCAL_SCAN_API = __DEV__ && Platform.OS === 'web';
+export const API_URL = USE_LOCAL_SCAN_API
+  ? VERCEL_API_URL
+  : process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '') || VERCEL_API_URL;
+const LOCAL_API_URL = 'http://127.0.0.1:7000/api';
+const SCAN_API_URL = USE_LOCAL_SCAN_API ? LOCAL_API_URL : API_URL;
 
 const REQUEST_TIMEOUT_MS = 30000;
+const LOCAL_AUTH_TIMEOUT_MS = 5000;
 const UPLOAD_TIMEOUT_MS = 60000;
 
 export class ApiError extends Error {
@@ -32,6 +39,7 @@ export interface ApiUser {
 }
 
 interface RequestOptions {
+  baseUrl?: string;
   method?: 'GET' | 'POST' | 'PUT';
   token?: string;
   body?: unknown;
@@ -40,7 +48,8 @@ interface RequestOptions {
 }
 
 const request = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {
-  const { method = 'GET', token, body, timeoutMs = REQUEST_TIMEOUT_MS, signal } = options;
+  const { baseUrl = API_URL, method = 'GET', token, body, timeoutMs = REQUEST_TIMEOUT_MS, signal } = options;
+  const url = `${baseUrl}${path}`;
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal?.aborted) abort();
@@ -50,7 +59,7 @@ const request = async <T>(path: string, options: RequestOptions = {}): Promise<T
   let response: Response;
   let payload: any = null;
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetch(url, {
       method,
       signal: controller.signal,
       headers: {
@@ -61,7 +70,7 @@ const request = async <T>(path: string, options: RequestOptions = {}): Promise<T
     });
     payload = await response.json().catch(() => null);
   } catch (e: any) {
-    console.log('FETCH_FAIL', `${API_URL}${path}`, e?.name, e?.message);
+    console.log('FETCH_FAIL', url, e?.name, e?.message);
     throw new ApiError('Could not reach the server. Check your connection and try again.', 0);
   } finally {
     clearTimeout(timer);
@@ -95,6 +104,7 @@ export interface ApiScanHistoryEntry {
 export const scanInput = async (token: string, mode: 'message' | 'link', input: string) => {
   const message = mode === 'message';
   const response = await request<{ result?: unknown }>(message ? '/history/message' : '/history/url', {
+    baseUrl: SCAN_API_URL,
     method: 'POST',
     token,
     body: message ? { text: input } : { url: input },
@@ -104,7 +114,11 @@ export const scanInput = async (token: string, mode: 'message' | 'link', input: 
 };
 
 export const getScanHistory = async (token: string, signal: AbortSignal) => {
-  const response = await request<{ history: ApiScanHistoryEntry[] }>('/history', { token, signal });
+  const response = await request<{ history: ApiScanHistoryEntry[] }>('/history', {
+    baseUrl: SCAN_API_URL,
+    token,
+    signal,
+  });
   if (!Array.isArray(response?.history)) throw new ApiError('Invalid scan history response.', 502);
   return response.history;
 };
@@ -127,12 +141,75 @@ export const toProfileUser = (user: ApiUser): ProfileUser => {
   };
 };
 
-export const login = async (email: string, password: string): Promise<string> => {
-  const result = await request<{ data: { token: string } }>('/auth/login', {
+interface AuthResponse {
+  data: { token: string };
+}
+
+const loginAt = (email: string, password: string, baseUrl: string, timeoutMs?: number) =>
+  request<AuthResponse>('/auth/login', {
+    baseUrl,
     method: 'POST',
     body: { email: email.trim().toLowerCase(), password },
+    timeoutMs,
   });
-  return result.data.token;
+
+const registerAt = (
+  name: string,
+  email: string,
+  password: string,
+  { phone, baseUrl, timeoutMs }: { phone?: string; baseUrl?: string; timeoutMs?: number } = {},
+) => request<AuthResponse>('/auth/register', {
+  baseUrl,
+  method: 'POST',
+  body: {
+    name: name.trim(),
+    email: email.trim().toLowerCase(),
+    password,
+    ...(phone && phone.trim() ? { phone: phone.trim() } : {}),
+  },
+  timeoutMs,
+});
+
+async function localScanToken(user: ProfileUser, password: string): Promise<string> {
+  try {
+    const login = await loginAt(user.email, password, LOCAL_API_URL, LOCAL_AUTH_TIMEOUT_MS);
+    return login.data.token;
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+  }
+
+  try {
+    const registration = await registerAt(user.name, user.email, password, {
+      baseUrl: LOCAL_API_URL,
+      timeoutMs: LOCAL_AUTH_TIMEOUT_MS,
+    });
+    return registration.data.token;
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    // Another tab may have created the local account after the first login attempt.
+    const login = await loginAt(user.email, password, LOCAL_API_URL, LOCAL_AUTH_TIMEOUT_MS);
+    return login.data.token;
+  }
+}
+
+export const signIn = async (email: string, password: string): Promise<{ user: ProfileUser; session: AppSession }> => {
+  const login = await loginAt(email, password, API_URL);
+  const accountToken = login.data.token;
+  const user = toProfileUser(await getMe(accountToken));
+  if (!USE_LOCAL_SCAN_API) return { user, session: { accountToken, scanToken: accountToken } };
+
+  try {
+    const scanToken = await localScanToken(user, password);
+    return { user, session: { accountToken, scanToken } };
+  } catch (error) {
+    let scanError = `Could not sign in to local Express. ${getErrorMessage(error)}`;
+    if (error instanceof ApiError && error.status === 0) {
+      scanError = 'Start local Express on port 7000, then sign out and log in again to enable scans and history.';
+    } else if (error instanceof ApiError && error.status === 401) {
+      scanError = 'The local scan account rejected these credentials. It needs the same email and password as your Vercel account.';
+    }
+    return { user, session: { accountToken, scanToken: null, scanError } };
+  }
 };
 
 
@@ -142,15 +219,7 @@ export const register = async (
   password: string,
   phone?: string
 ): Promise<void> => {
-  await request('/auth/register', {
-    method: 'POST',
-    body: {
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      password,
-      ...(phone && phone.trim() ? { phone: phone.trim() } : {}),
-    },
-  });
+  await registerAt(name, email, password, { phone });
 };
 
 export const getMe = async (token: string): Promise<ApiUser> => {
